@@ -42,12 +42,15 @@ function replaceOnce(anchor, replacement, label) {
 
 // 1) state + geometry helpers
 const HELPERS = [
-  'var SFSideRoom=null,SFSideSel=null,SFSideDraft={};',
+  'var SFSideRoom=null,SFSideSel=null,SFSideFocus=null,SFSideDraft={};',
   'function SFSideVal(M,i){',
   '  var d=SFSideDraft[M.id];if(d&&d[i]!==void 0)return d[i];',
   '  var s=M.sides?M.sides[i]:0;return s>0?String(s):""',
   '}',
-  'function SFSideNum(M,i){var v=SFSideVal(M,i);v=String(v).replace(/[\\u0660-\\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660)}).replace(/[\\u06F0-\\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0)}).replace(/[\\u066B\\u060C,]/g,".");var n=Number(v);return v!==""&&Number.isFinite(n)&&n>0?n:0}',
+  'function SFSideNum(M,i){',
+  '  var v=String(SFSideVal(M,i)).split("").map(function(c){var k=c.charCodeAt(0);if(k>=0x660&&k<=0x669)return String(k-0x660);if(k>=0x6F0&&k<=0x6F9)return String(k-0x6F0);if(k===0x66B||k===0x60C)return ".";return c}).join("");',
+  '  var n=Number(v);return v!==""&&Number.isFinite(n)&&n>0?n:0',
+  '}',
   'function SFSideLen(P,i){var a=P[i%P.length],b=P[(i+1)%P.length];return a&&b?Math.hypot(b.x-a.x,b.y-a.y):0}',
   'function SFSidesToDims(P,sides){',
   '  var ks=[],i;',
@@ -141,7 +144,7 @@ replaceOnce(
 // 3a) the corner-editing button leaves measuring mode, so the two never mix
 replaceOnce(
   'onClick:()=>{let He=Ie===M.id?null:M.id;S(He),L(null),P(!1),me(!1)}',
-  'onClick:()=>{let He=Ie===M.id?null:M.id;SFSideRoom=null;SFSideSel=null;S(He),L(null),P(!1),me(!1),k(X.map(R=>({...R})))}',
+  'onClick:()=>{let He=Ie===M.id?null:M.id;SFSideRoom=null;SFSideSel=null;SFSideFocus=null;S(He),L(null),P(!1),me(!1),k(X.map(R=>({...R})))}',
   'corner mode clears measuring',
 );
 
@@ -150,7 +153,7 @@ const doorBtn =
   '(0,a.jsx)(T,{compact:!0,selected:SFDoorRoom===M.id,onClick:()=>{let He=SFDoorRoom===M.id?null:M.id;(SFDoorRoom=He,S(M.id),L(null),P(!1),me(!1))}';
 replaceOnce(
   doorBtn,
-  '(0,a.jsx)(T,{variant:"ghost",compact:!0,selected:SFSideRoom===M.id,onClick:()=>{SFSideRoom=SFSideRoom===M.id?null:M.id;SFSideSel=null;(SFSideRoom&&(S(M.id),L(null),P(!1),me(!1)),k(X.map(R=>({...R}))))},children:"\\u0627\\u0644\\u0645\\u0642\\u0627\\u0633\\u0627\\u062a"}),' + doorBtn,
+  '(0,a.jsx)(T,{variant:"ghost",compact:!0,selected:SFSideRoom===M.id,onClick:()=>{SFSideRoom=SFSideRoom===M.id?null:M.id;SFSideSel=null;SFSideFocus=null;(SFSideRoom&&(S(M.id),L(null),P(!1),me(!1)),k(X.map(R=>({...R}))))},children:"\\u0627\\u0644\\u0645\\u0642\\u0627\\u0633\\u0627\\u062a"}),' + doorBtn,
   'measure button',
 );
 
@@ -160,10 +163,10 @@ const SIDE_PANEL = [
   '  (0,a.jsx)("p",{className:"hint",children:"\\u0627\\u062e\\u062a\\u0627\\u0631 \\u0627\\u0644\\u0636\\u0644\\u0639 \\u0645\\u0646 \\u0627\\u0644\\u0645\\u062e\\u0637\\u0637\\u060c \\u0627\\u0643\\u062a\\u0628 \\u0645\\u0642\\u0627\\u0633\\u0647 \\u0628\\u0627\\u0644\\u0645\\u062a\\u0631 \\u0648\\u0627\\u0636\\u063a\\u0637 \\u062d\\u0641\\u0638: \\u0627\\u0644\\u062d\\u064a\\u0637\\u0629 \\u0628\\u062a\\u0637\\u0648\\u0644 \\u0623\\u0648 \\u062a\\u0642\\u0635\\u0631 \\u0645\\u0646 \\u0627\\u0644\\u0646\\u0635\\u060c \\u0648\\u0627\\u0644\\u0645\\u0642\\u0627\\u0633 \\u0628\\u064a\\u062a\\u0643\\u062a\\u0628 \\u0639\\u0644\\u0649 \\u0627\\u0644\\u062d\\u064a\\u0637\\u0629."}),',
   '  (0,a.jsxs)("div",{className:"inline",children:[',
   '    (0,a.jsx)("span",{className:"door-tools-label",children:`\\u0627\\u0644\\u0636\\u0644\\u0639 ${SFSideSel+1}`}),',
-  '    (0,a.jsx)("input",{type:"number",inputMode:"decimal",dir:"ltr",step:"0.1",min:"0",placeholder:"\\u0645\\u062B\\u0627\\u0644: 4.5",autoFocus:!0,value:SFSideVal(X.find(R=>R.id===SFSideRoom)||{},SFSideSel),onChange:ev=>{let sm=X.find(R=>R.id===SFSideRoom);sm&&(SFSideType(sm,SFSideSel,ev.target.value),k(X.map(R=>({...R}))))},onKeyDown:ev=>{if(ev.key==="Enter"){ev.preventDefault();let sm=X.find(R=>R.id===SFSideRoom);sm&&SFSideApply(k,X,sm,SFSideSel)}}}),',
+  '    (0,a.jsx)("input",{ref:el=>{if(el&&SFSideFocus!==SFSideSel){SFSideFocus=SFSideSel;el.focus();el.select&&el.select()}},type:"text",inputMode:"decimal",autoComplete:"off",dir:"ltr",placeholder:"\\u0645\\u062B\\u0627\\u0644: 4.5",value:SFSideVal(X.find(R=>R.id===SFSideRoom)||{},SFSideSel),onChange:ev=>{let sm=X.find(R=>R.id===SFSideRoom);sm&&(SFSideType(sm,SFSideSel,ev.target.value),k(X.map(R=>({...R}))))},onKeyDown:ev=>{if(ev.key==="Enter"){ev.preventDefault();let sm=X.find(R=>R.id===SFSideRoom);sm&&SFSideApply(k,X,sm,SFSideSel)}}}),',
   '    (0,a.jsx)(T,{variant:"primary",compact:!0,onClick:()=>{let sm=X.find(R=>R.id===SFSideRoom);sm&&SFSideApply(k,X,sm,SFSideSel)},children:"\\u062d\\u0641\\u0638"}),',
   '    (0,a.jsx)(T,{compact:!0,onClick:()=>{let sm=X.find(R=>R.id===SFSideRoom);sm&&SFSideClear(k,X,sm,SFSideSel)},children:"\\u0645\\u0633\\u062d"}),',
-  '    (0,a.jsx)(T,{variant:"ghost",compact:!0,onClick:()=>{SFSideRoom=null;SFSideSel=null;k(X.map(R=>({...R})))},children:"\\u062a\\u0645"})',
+  '    (0,a.jsx)(T,{variant:"ghost",compact:!0,onClick:()=>{SFSideRoom=null;SFSideSel=null;SFSideFocus=null;k(X.map(R=>({...R})))},children:"\\u062a\\u0645"})',
   '  ]})',
 ].join('');
 replaceOnce(
