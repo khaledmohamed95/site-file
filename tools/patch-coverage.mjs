@@ -1,14 +1,17 @@
-// Applies the coverage-fade change to the built bundle.
+// Applies the smaller-coverage-cone change to the built bundle.
 //
 //   node tools/patch-coverage.mjs <app.js in> <app.js out>
 //
 // The TypeScript sources of this app are not kept in the repo, so app.js in
-// site-file-app.zip carries one hand patch. This script reproduces it from a
-// clean bundle: the camera's field-of-view sector is painted with a radial
-// gradient that fades from the camera outward, instead of one flat wash that
-// covered a whole PDF plan. The wedge angle, its clipping to the room and the
-// coverage percentage are untouched, and the dashed outline still shows the
-// exact footprint, so the drawing stays honest about what the camera sees.
+// site-file-app.zip carries hand patches. This script reproduces them from a
+// clean bundle:
+//
+// 1. The camera cone is drawn to a fixed short reach (16% of the plan width)
+//    instead of running to the far corner of the room or the plan, which made
+//    one wide lens cover most of an uploaded PDF plan. Direction, lens angle
+//    and the clip to the room are unchanged, and the coverage percentage per
+//    room is still computed from the true lens angle.
+// 2. The hint under the angle readout is reworded to match what is drawn.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -37,7 +40,7 @@ function checkSyntax(code, label) {
 function replaceOnce(anchor, replacement, label) {
   const count = out.split(anchor).length - 1;
   if (count === 0) {
-    console.log(`${label}: already applied, nothing to do`);
+    console.log(`${label}: already applied`);
     return;
   }
   if (count !== 1) throw new Error(`${label}: anchor found ${count} times`);
@@ -45,37 +48,32 @@ function replaceOnce(anchor, replacement, label) {
   console.log(`${label}: applied`);
 }
 
-// 1) the sector builder also reports the radius it drew to
-replaceOnce(
-  'return{id:e.id,label:e.label,dir:e.dir,hfov:i,vfov:l,path:c,points:f}',
-  'return{id:e.id,label:e.label,dir:e.dir,hfov:i,vfov:l,path:c,points:f,r:u}',
-  'sector radius',
-);
+// 1) the cone reaches a fixed short distance instead of the far corner
+replaceOnce('return Math.max(.08,l)', 'return Math.max(.06,Math.min(l,.16))', 'cone reach');
 
-// 2) one radial gradient per camera, plus a stronger one for the selected camera.
-//    The gradient radius is 60% of the drawn sector, so the wash has faded to
-//    almost nothing well before the sector's outer edge.
-const stop = (offset, opacity) =>
-  `(0,Y.jsx)("stop",{offset:"${offset}",stopColor:"#2d5f54",stopOpacity:"${opacity}"})`;
-const grad = (idSuffix, stops) =>
-  `e.map(S=>{let C=Gf(S,s!=null?s:[],Ie),F=C.points[0],R=Math.max(C.r*1e3*.6,1);return(0,Y.jsxs)("radialGradient",{id:\`fov-fade-${idSuffix}\${S.id}\`,gradientUnits:"userSpaceOnUse",cx:F.x*1e3,cy:F.y*Ie*1e3,r:R,children:[${stops}]},\`fov-fade-${idSuffix}\${S.id}\`)})`;
+// 2) the hint under the angle readout matches what is drawn
+const escape = (s) =>
+  [...s]
+    .map((c) => (c.charCodeAt(0) < 128 ? c : '\\u' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')))
+    .join('');
 
-replaceOnce(
-  '("defs",{children:(s!=null?s:[]).map(S=>(0,Y.jsx)("clipPath",{id:`room-clip-${S.id}`,children:(0,Y.jsx)("polygon",{points:S.points.map(z=>`${z.x*1e3},${z.y*1e3}`).join(" ")})},`clip-${S.id}`))})',
-  '("defs",{children:[(s!=null?s:[]).map(S=>(0,Y.jsx)("clipPath",{id:`room-clip-${S.id}`,children:(0,Y.jsx)("polygon",{points:S.points.map(z=>`${z.x*1e3},${z.y*1e3}`).join(" ")})},`clip-${S.id}`)),' +
-    grad('', `${stop('0', '.14')},${stop('.5', '.05')},${stop('1', '.012')}`) +
-    ',' +
-    grad('on-', `${stop('0', '.2')},${stop('.5', '.07')},${stop('1', '.015')}`) +
-    ']})',
-  'sector gradients',
-);
+const oldHint =
+  'الزاوية محسوبة من العدسة والحساس زي الكتالوج، مش شكل مرسوم. والقطاع على المخطط هو اللي بتشوفه الكاميرا، وبيقف عند حوائط الغرفة، وبيلف مع اتجاهها.';
+const newHint =
+  'الزاوية محسوبة من العدسة والحساس زي الكتالوج، مش شكل مرسوم. والقطاع على المخطط بيوريك اتجاه الكاميرا وزاوية عدستها، وطوله ثابت على المخطط عشان الرسم يبان تحته، ونسبة التغطية محسوبة على الزاوية الحقيقية.';
 
-// 3) the sector is painted with that gradient
-replaceOnce(
-  'H=(0,Y.jsx)("path",{className:`fov-cone${S.id===n?" is-selected":""}`,d:z.path,vectorEffect:"non-scaling-stroke"},`cone-${S.id}`)',
-  'H=(0,Y.jsx)("path",{className:`fov-cone${S.id===n?" is-selected":""}`,d:z.path,style:{fill:`url(#fov-fade-${S.id===n?"on-":""}${S.id})`},vectorEffect:"non-scaling-stroke"},`cone-${S.id}`)',
-  'sector fill',
-);
+const oldEscaped = escape(oldHint);
+const newEscaped = escape(newHint);
+const lower = out.toLowerCase();
+const hintAt = lower.indexOf(oldEscaped.toLowerCase());
+if (hintAt !== -1) {
+  out = out.slice(0, hintAt) + newEscaped + out.slice(hintAt + oldEscaped.length);
+  console.log('hint text: replaced');
+} else if (lower.includes(newEscaped.toLowerCase())) {
+  console.log('hint text: already applied');
+} else {
+  console.log('hint text: not found (reworded upstream), left as is');
+}
 
 checkSyntax(out, 'patched bundle');
 fs.writeFileSync(outPath, out);
