@@ -4,16 +4,22 @@
 
 `site-file-app.zip` is the built app (bundled JS, CSS, icons, pdf.js). The Pages workflow unpacks it and serves it at https://khaledmohamed95.github.io/site-file/ .
 
-## One hand patch on the bundle
+## Hand patches on the bundle
 
-The app's TypeScript sources are not kept in this repo, so `app.js` inside the archive carries a hand patch:
+The app's TypeScript sources are not kept in this repo, so `app.js` inside the archive carries a chain of hand patches. Rebuild it from a clean bundle by running the scripts in `tools/` in this order:
 
-- **Camera coverage fade** (`tools/patch-coverage.mjs`). The field-of-view sector used to be one flat wash at 14% over the whole wedge, which covered an uploaded PDF plan. It is now painted with a radial gradient that starts light at the camera and fades to almost nothing by 60% of the sector, so the plan stays readable. The wedge angle, its clipping to the room and the coverage percentage are unchanged, and the dashed outline still marks the exact footprint.
+    node tools/patch-coverage.mjs      app.js app.js.1
+    node tools/patch-doors.mjs         app.js.1 app.js.2
+    node tools/patch-keys.mjs          app.js.2 app.js.3
+    node tools/patch-room-sides.mjs    app.js.3 app.js.new
 
-To rebuild it: unpack the archive, run
+then rezip. Each script is idempotent (it reports "already applied" on a patched bundle) and checks the result parses before writing. Order matters: always rebuild the whole chain from a clean bundle.
 
-    node tools/patch-coverage.mjs app.js app.js.new
+What the chain adds:
 
-then rezip. The script is idempotent (it reports "already applied" on a patched bundle) and checks the result parses before writing.
+- **Camera coverage fade** (`patch-coverage.mjs`): the field-of-view sector used to be one flat wash at 14% over the whole wedge, which covered an uploaded PDF plan. It is now painted with a radial gradient that starts light at the camera and fades to almost nothing by 60% of the sector. Wedge angle, room clipping and the coverage percentage are unchanged.
+- **Doors** (`patch-doors.mjs`): a door per room, placed on a wall, draggable along it, drawn as a CAD-style arc with width, hinge side and swing direction controls.
+- **Delete key** (`patch-keys.mjs`): Delete/Backspace removes the selected camera, door, room or corner.
+- **Per-wall measurements** (`patch-room-sides.mjs`): press «المقاسات» on a room, tap one of its walls and type that wall's length. The wall grows or shrinks symmetrically about its own midpoint, the other corners stay put, the neighbouring wall lengths are recomputed, and the room's box measurements and area follow the drawing. A first measurement on a room with no measurements yet sets the plan's scale for that room, so one measured wall is enough for the row to show figures. Corner drags keep the recorded lengths true to the drawing. The lengths survive a backup export/import.
 
 Deploying is a push to `main` with the archive replaced; the workflow does the rest.
