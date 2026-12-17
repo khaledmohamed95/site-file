@@ -49,7 +49,7 @@ function replaceOnce(anchor, replacement, label) {
 }
 
 // 1) the cone reaches a fixed short distance instead of the far corner
-replaceOnce('return Math.max(.08,l)', 'return Math.max(.06,Math.min(l,.16))', 'cone reach');
+replaceOnce('return Math.max(.08,l)', 'return Math.max(.06,Math.min(l,.24))', 'cone reach');
 
 // 2) the hint under the angle readout matches what is drawn
 const escape = (s) =>
