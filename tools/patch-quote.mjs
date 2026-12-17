@@ -60,22 +60,22 @@ const A = (s) =>
 const quoteFn = [
   'function SFModelKey(c){return Xt(c.type)+"|"+(c.mp||4)}',
   'function SFMatch(site,prices,c){',
-  '  var ds=prices.devices||[],q=(site&&site.quote)||{},map=q.map||{},mk=SFModelKey(c),i;',
+  '  var ds=prices.devices||[],map=(site&&site.quote&&site.quote.map)||{},mk=SFModelKey(c),i,tp=c.type||"";',
   '  if(map[mk]){for(i=0;i<ds.length;i+=1)if(ds[i].id===map[mk])return {device:ds[i],key:mk}}',
   '  if(c.deviceId){for(i=0;i<ds.length;i+=1)if(ds[i].id===c.deviceId)return {device:ds[i],key:mk}}',
-  '  var tp=Xt(c.type),mp=String(c.mp||4);',
-  '  function lvl(f){var m=ds.filter(f);if(m.length===1)return {device:m[0],key:mk};if(m.length>1)return {ambiguous:m,key:mk};return null}',
-  '  var r=lvl(function(x){return x.name.includes(tp)&&x.name.includes(mp)});if(r)return r;',
-  '  r=lvl(function(x){return x.name.includes(tp)});if(r)return r;',
-  '  r=lvl(function(x){return x.name.includes(mp+" \\u0645\\u064A\\u062C\\u0627")||x.name.includes(mp+"\\u0645\\u064A\\u062C\\u0627")||x.name.toLowerCase().includes(mp+" mp")||x.name.toLowerCase().includes(mp+"mp")});if(r)return r;',
-  '  r=lvl(function(x){return x.name.includes(mp)});if(r)return r;',
-  '  return {key:mk}',
+  '  var m=ds.filter(function(x){return x.type&&x.type===tp&&x.type!=="any"});',
+  '  if(m.length===1)return {device:m[0],key:mk};',
+  '  if(m.length>1)return {ambiguous:m,key:mk};',
+  '  var g=ds.filter(function(x){return x.type==="any"});',
+  '  if(g.length===1)return {device:g[0],key:mk};',
+  '  if(g.length>1)return {ambiguous:g,key:mk};',
+  '  return {key:mk,missing:Xt(c.type)}',
   '}',
   'function SFQuote(e,t){',
   '  var b=hf(e,t),q=(e&&e.quote&&e.quote.qty)||{},rows=[],used={},groups={},ord=[];',
-  '  function add(key,label,qty,unit,noPrice,modelKey,amb){',
+  '  function add(key,label,qty,unit,noPrice,modelKey,amb,miss){',
   '    var o=q[key],n=(typeof o==="number"&&isFinite(o)&&o>=0)?o:qty;',
-  '    rows.push({key:key,label:label,qty:n,unit:unit,total:Math.round(n*unit),noPrice:!!noPrice,modelKey:modelKey||"",amb:!!amb})',
+  '    rows.push({key:key,label:label,qty:n,unit:unit,total:Math.round(n*unit),noPrice:!!noPrice,modelKey:modelKey||"",amb:!!amb,missing:miss||""})',
   '  }',
   '  gt(e).forEach(function(E){',
   '    var c=E.camera,m=SFMatch(e,t,c);',
@@ -83,17 +83,18 @@ const quoteFn = [
   '      if(groups[k]){groups[k].n+=1;if(m.amb)groups[k].amb=1}else{groups[k]={key:k,label:m.device.name,n:1,unit:m.device.price,amb:m.amb?1:0,mk:m.key};ord.push(k)}',
   '      return}',
   '    var gk="nc-"+m.key;',
-  '    if(groups[gk]){groups[gk].n+=1}else{groups[gk]={key:gk,label:"' + A('كاميرا') + ' "+Xt(c.type)+" "+(c.mp||4),n:1,unit:0,amb:m.ambiguous?1:0,mk:m.key};ord.push(gk)}',
+  '    if(groups[gk]){groups[gk].n+=1}else{groups[gk]={key:gk,miss:m.missing||"",label:"' + A('كاميرا') + ' "+Xt(c.type)+" "+(c.mp||4),n:1,unit:0,amb:m.ambiguous?1:0,mk:m.key};ord.push(gk)}',
   '  });',
-  '  ord.forEach(function(k){var g=groups[k];add(g.key,g.label,g.n,g.unit,!(g.unit>0),g.mk,g.amb)});',
+  '  ord.forEach(function(k){var g=groups[k];add(g.key,g.label,g.n,g.unit,!(g.unit>0),g.mk,g.amb,g.miss)});',
   '  b.extras.forEach(function(l){add(l.key,l.label,l.qty,l.unit,!(l.unit>0))});',
   '  if(b.nvr)add("nvr","' + A('جهاز تسجيل DVR') + '",1,b.nvr.price,false);',
   '  if(b.drive)add("drive","' + A('هارد') + ' "+b.drive.tb+" ' + A('تيرا') + '",b.drive.count,b.drive.unit,false);',
   '  if(b.cable)add("cable","' + A('كابل (متر)') + '",b.cable.metres,b.cable.unit,false);',
   '  add("labour","' + A('تركيب كاميرا') + '",b.labour.count,b.labour.unit,false);',
   '  var total=rows.reduce(function(a,r){return a+r.total},0);',
-  '  var unused=(t.devices||[]).filter(function(d){return !used[d.id]&&!(d.price>0&&false)}).filter(function(d){return !used[d.id]});',
-  '  return {rows:rows,total:total,unused:unused,unpriced:rows.filter(function(r){return r.noPrice}).length,unpricedDrive:b.unpricedDrive,nvr:b.nvr,drive:b.drive,cable:b.cable,labour:b.labour}',
+  '  var unused=(t.devices||[]).filter(function(d){return !used[d.id]&&d.type});',
+  '  var untyped=(t.devices||[]).filter(function(d){return !d.type});',
+  '  return {rows:rows,total:total,unused:unused,untyped:untyped,unpriced:rows.filter(function(r){return r.noPrice}).length,unpricedDrive:b.unpricedDrive,nvr:b.nvr,drive:b.drive,cable:b.cable,labour:b.labour}',
   '}',
 ].join('');
 
@@ -142,6 +143,32 @@ replaceOnce(oldFoot, unusedNote + oldFoot, 'unused price lines note');
 replaceOnce('prices:F,onPrices:K}){', 'prices:F,onPrices:K,onQuote:oq}){', 'editor prop');
 replaceOnce('onCable:w=>m(y.id,P=>({...P,cable:w})),', 'onCable:w=>m(y.id,P=>({...P,cable:w})),onQuote:w=>m(y.id,P=>({...P,quote:w})),', 'quote setter');
 replaceOnce('(0,a.jsx)(A0,{site:e,prices:F})', '(0,a.jsx)(A0,{site:e,prices:F,onQuote:oq})', 'quote render');
+
+
+// ---- price list: a type picked from a list, and legacy rows asking for one --
+const devAnchor = `e.devices.map(i=>(0,a.jsxs)("div",{className:"price-row",children:[`;
+const typeSelect =
+  `(0,a.jsx)("select",{className:"type-pick",value:i.type||"",onChange:l=>n({devices:e.devices.map(s=>s.id===i.id?{...s,type:l.target.value}:s)}),children:[` +
+  `(0,a.jsx)("option",{value:"",children:"\\u0627\\u062E\\u062A\\u0627\\u0631 \\u0627\\u0644\\u0646\\u0648\\u0639"}),` +
+  `...rl.map(t2=>(0,a.jsx)("option",{value:t2.value,children:t2.label},t2.value)),` +
+  `(0,a.jsx)("option",{value:"any",children:"\\u0639\\u0627\\u0645 (\\u0623\\u064A \\u0643\\u0627\\u0645\\u064A\\u0631\\u0627)"})]}),`;
+replaceOnce(devAnchor, devAnchor + typeSelect, 'device type picker');
+replaceOnce('{id:fl("dev"),name:"",price:0}', '{id:fl("dev"),name:"",price:0,type:""}', 'new device starts without a type');
+
+// a type with no price says which type is missing
+replaceOnce(
+  '(0,a.jsx)("bdi",{className:"price-pick-flag",children:"\\u0628\\u062F\\u0648\\u0646 \\u0633\\u0639\\u0631"})',
+  '(0,a.jsxs)("bdi",{className:"price-pick-flag",children:["\\u0628\\u062F\\u0648\\u0646 \\u0633\\u0639\\u0631",s.missing?" \\xB7 ":"",s.missing?`\\u0645\\u0641\\u064A\\u0634 \\u0633\\u0639\\u0631 \\u0644\\u0640 ${s.missing}`:""]})',
+  'missing type in the red line',
+);
+
+
+// rows with no type are listed, so a price he already typed is asked about
+replaceOnce(
+  'n.unused.length>0&&',
+  'n.untyped.length>0&&(0,a.jsxs)("p",{className:"doc-note",children:["\\u0633\\u0637\\u0648\\u0631 \\u0633\\u0639\\u0631 \\u0644\\u0633\\u0647 \\u0645\\u0646 \\u063A\\u064A\\u0631 \\u0646\\u0648\\u0639\\u060C \\u0641\\u0645\\u0634 \\u0628\\u062A\\u0646\\u0632\\u0644 \\u0641\\u064A \\u0627\\u0644\\u0639\\u0631\\u0636. \\u0627\\u062E\\u062A\\u0627\\u0631 \\u0646\\u0648\\u0639\\u0647\\u0627 \\u0645\\u0646 \\u0642\\u0627\\u0626\\u0645\\u0629 \\u0627\\u0644\\u0623\\u0633\\u0639\\u0627\\u0631: ",(0,a.jsx)("bdi",{children:n.untyped.map(d=>d.name||"?").join(" \\xB7 ")})]}),n.unused.length>0&&',
+  'untyped rows note',
+);
 
 checkSyntax(out, 'patched bundle');
 fs.writeFileSync(outPath, out);
