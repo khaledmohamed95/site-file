@@ -12,7 +12,8 @@ The app's TypeScript sources are not kept in this repo, so `app.js` inside the a
     node tools/patch-doors.mjs         app.js.1 app.js.2
     node tools/patch-keys.mjs          app.js.2 app.js.3
     node tools/patch-room-sides.mjs    app.js.3 app.js.4
-    node tools/patch-coverage2.mjs     app.js.4 app.js.new
+    node tools/patch-coverage2.mjs     app.js.4 app.js.5
+    node tools/patch-quote.mjs         app.js.5 app.js.new
 
 then rezip. Each script is idempotent (it reports "already applied" on a patched bundle) and checks the result parses before writing. Order matters: always rebuild the whole chain from a clean bundle.
 
@@ -22,6 +23,7 @@ What the chain adds:
 - **Doors** (`patch-doors.mjs`): a door per room, placed on a wall, draggable along it, drawn as a CAD-style arc with width, hinge side and swing direction controls.
 - **Delete key** (`patch-keys.mjs`): Delete/Backspace removes the selected camera, door, room or corner.
 - **Coverage that matches the drawing** (`patch-coverage2.mjs`): the per-room percentage used to count any point inside a camera's lens angle at any distance, so a camera in one room gave the room next door a high number through the wall. It now counts a point only when it is inside the room, inside the camera's drawn reach, and no wall lies between. Angles and cones are untouched; every room's number drops.
+- **Quote with camera lines and quantities** (`patch-quote.mjs`): a camera that matches a device in the price list becomes its own line with quantity and price; a camera with no price gets a line of its own marked «بدون سعر» so it cannot be silently left out of the total. Every line carries an editable quantity beside its price, and the line total and grand total follow it. Quantities are stored per site.
 - **Per-wall measurements** (`patch-room-sides.mjs`): press «المقاسات» on a room, tap one of its walls and type that wall's length. The stored lengths are the source of truth: the polygon is re-solved so every wall's drawn length equals its own label and the room's box measurements and area come from that shape. Four equal walls draw a square; when the four lengths fit a rectangle the room is drawn as that rectangle. When a set of lengths cannot close a polygon the app says so and leaves the drawing alone. A first measurement on a room with no measurements yet sets the plan's scale for that room. Corner drags keep the recorded lengths true to the drawing, and the lengths survive a backup export/import.
 
 Deploying is a push to `main` with the archive replaced; the workflow does the rest.
